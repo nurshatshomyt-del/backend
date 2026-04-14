@@ -1,0 +1,163 @@
+﻿Features Specification – ShopBuilder (Shopify Clone)
+1. Project Overview
+Project Name: ShopBuilder (Shopify Clone)
+Description:
+ ShopBuilder is a multi-tenant SaaS platform that allows users to create and manage their own online stores. Store owners can manage products, orders, and themes, while customers can browse products and place orders. The platform supports scalable architecture with tenant isolation.
+________________
+
+
+2. User Roles
+1. Store Owner
+* Creates and manages online stores
+* Adds and manages products
+* Manages orders
+* Configures store themes
+* Views analytics
+2. Customer
+* Browses products
+* Adds products to cart
+* Places orders
+* Makes payments
+* Tracks order status
+3. Admin
+* Manages platform users
+* Manages stores
+* Monitors system activity
+* Handles violations and reports
+________________
+
+
+3. Feature List by Role
+Store Owner
+* Register and login (JWT authentication)
+* Create and update store
+* CRUD operations for products
+* Manage product variants (size, color, etc.)
+* Manage orders (view, update status)
+* Customize store theme
+* Connect payment methods
+* Receive event notifications (webhooks)
+________________
+
+
+Customer
+* Register and login
+* Browse stores
+* View products
+* Search and filter products
+* Add items to cart
+* Checkout
+* Make payments
+* View order history
+________________
+
+
+Admin
+* View all users
+* Block or delete users
+* View all stores
+* Block or delete stores
+* Monitor logs
+* Manage platform settings
+________________
+
+
+4. Business Workflows
+1. Store Creation Flow
+1. User registers
+2. User creates a store
+3. Inputs store details
+4. System creates tenant (store)
+5. User gains access to dashboard
+________________
+
+
+2. Product Creation Flow
+1. Store owner logs into dashboard
+2. Creates a product
+3. Adds product variants (size, color, etc.)
+4. System generates SKU combinations
+5. Product is saved
+________________
+
+
+3. Checkout Flow
+1. Customer adds products to cart
+2. Proceeds to checkout
+3. Enters shipping information
+4. Selects payment method
+5. Order is created
+6. Payment is processed
+7. Order status is updated
+________________
+
+
+4. Order Processing Flow
+1. Order created → status: pending
+2. Payment completed → status: paid
+3. Order shipped → status: shipped
+4. Delivered → status: delivered
+________________
+
+
+5. Webhook Flow
+1. Event occurs (e.g., order created)
+2. Event stored in queue
+3. Webhook request sent
+4. If failed → retry with exponential backoff
+5. After max retries → move to dead-letter queue
+________________
+
+
+5. Constraints & Business Rules
+General
+* One user can own multiple stores
+* One store belongs to one owner
+* All queries must include tenant_id
+________________
+
+
+Products
+* Product must have at least one SKU
+* Price cannot be negative
+* SKU must be unique within a store
+________________
+
+
+Orders
+* Orders cannot be modified after status = shipped
+* Orders cannot be deleted after payment
+* Payment is required before shipping
+________________
+
+
+Authentication
+* All protected routes require JWT
+* Token must be valid
+* Role-based access control (RBAC) is enforced
+________________
+
+
+Multi-Tenancy
+* Data must be isolated per tenant
+* Every query must include:
+WHERE tenant_id = current_user.tenant_id
+________________
+
+
+Payments
+* Payment must be confirmed before status update
+* Duplicate payments are not allowed
+________________
+
+
+Webhooks
+* Retry strategy: exponential backoff (2^n)
+* Maximum retries: 5
+* Failed events go to dead-letter queue
+________________
+
+
+Security
+* Users cannot access other tenants’ data
+* Themes must be executed in sandbox environment
