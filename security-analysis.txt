@@ -1,0 +1,309 @@
+﻿Security Analysis – ShopBuilder (Shopify Clone)
+1. Overview
+ShopBuilder is a multi-tenant e-commerce SaaS platform, so security is a core architectural requirement. The system must protect customer data, store owner data, authentication tokens, payment-related operations, and tenant isolation boundaries. The security design follows the STRIDE threat model and includes controls at the application, database, and infrastructure levels.
+________________
+
+
+2. STRIDE Analysis
+2.1 Spoofing
+Threat:
+ An attacker may try to impersonate a valid user by stealing or forging authentication credentials.
+Risks:
+* Stolen JWT tokens
+* Weak passwords
+* Forged or tampered JWT payloads
+* Session hijacking
+Mitigations:
+* Use JWT bearer tokens signed with a strong secret or asymmetric key
+* Store passwords using bcrypt
+* Enforce minimum password rules
+* Validate JWT signature, expiration time, and issuer
+* Use short-lived access tokens
+* Rotate JWT secrets safely
+* Reject tokens with invalid signature or malformed structure
+* Use HTTPS in production to prevent token interception
+Secret Rotation Plan:
+* JWT secrets are stored in environment variables
+* New secrets are introduced with versioning
+* Token verification temporarily accepts current and previous secret during rotation window
+* Expired rotation window disables old secret completely
+________________
+
+
+2.2 Tampering
+Threat:
+ An attacker may try to modify requests, database values, webhook payloads, or application state.
+Risks:
+* Request body manipulation
+* Inventory or price tampering
+* SQL injection attempts
+* Webhook payload modification in transit
+Mitigations:
+* Prisma ORM uses parameterized queries and prevents raw SQL injection when used correctly
+* Input validation on all request bodies, params, and query strings
+* Server-side recalculation of order totals instead of trusting client values
+* Product price and stock updates allowed only for authorized store owner
+* Use HTTPS/TLS for all external communication
+* Webhook signatures should be verified using HMAC
+* Business rules enforced in service layer, not only in UI
+________________
+
+
+2.3 Repudiation
+Threat:
+ A user may deny performing an action such as changing product price, deleting a store, or updating an order status.
+Risks:
+* No accountability for sensitive changes
+* Impossible to investigate incidents
+* Disputes between store owners and platform admins
+Mitigations:
+* Use an append-only audit log table
+* Record:
+   * actor_user_id
+   * tenant_id
+   * action_type
+   * target_entity
+   * target_id
+   * old_value
+   * new_value
+   * created_at
+   * request_id / trace_id
+* Log all sensitive events:
+   * login
+   * failed login
+   * product update
+   * variant stock update
+   * order status change
+   * store deletion
+   * admin moderation action
+Example Audit Log Structure:
+* id
+* actor_user_id
+* tenant_id
+* action_type
+* entity_type
+* entity_id
+* old_data (JSON)
+* new_data (JSON)
+* ip_address
+* created_at
+This table must be append-only and not editable by normal users.
+________________
+
+
+2.4 Information Disclosure
+Threat:
+ Sensitive data may leak to unauthorized users.
+Risks:
+* Cross-tenant data leakage
+* Exposure of password hashes
+* Admin-only data shown to customers
+* Webhook secrets leaked in API responses
+* Verbose error messages exposing internals
+Mitigations:
+* Enforce strict tenant isolation with tenant_id
+* Every store-scoped query must filter by tenant ownership
+* Never return password hashes or internal secrets in API responses
+* Use DTO / response serializers to expose only safe fields
+* Use generic production error messages
+* Restrict admin endpoints using RBAC
+* Mask secrets in logs
+* Limit access to infrastructure dashboards and database tools
+Tenant Isolation Rule:
+ Every store-specific query must include store ownership validation.
+A user must never access a store, product, order, or webhook event belonging to another tenant.
+________________
+
+
+2.5 Denial of Service
+Threat:
+ Attackers may overload authentication endpoints, checkout endpoints, webhook delivery workers, or search endpoints.
+Risks:
+* Login brute force attacks
+* API flooding
+* Queue overload
+* Resource exhaustion in PostgreSQL or Redis
+Mitigations:
+* Use Redis-based token bucket rate limiting
+* Separate rate limits for:
+   * public endpoints
+   * authentication endpoints
+   * admin endpoints
+   * webhook retry workers
+* Add request size limits
+* Use pagination on all list endpoints
+* Use background queues for webhook delivery
+* Add timeouts and retry caps
+* Use database indexes to prevent expensive full-table scans
+Recommended Rate Limiting Strategy:
+* /auth/login: strict limit, e.g. 5 requests/minute per IP + identifier
+* Public browsing endpoints: moderate limit
+* Admin endpoints: low limit and strong authentication
+* Checkout endpoint: protected by both auth checks and rate limits
+________________
+
+
+2.6 Elevation of Privilege
+Threat:
+ A customer or store owner may try to perform actions above their privilege level.
+Risks:
+* Customer accessing owner dashboard
+* Owner accessing another owner’s store
+* Non-admin using admin endpoints
+* Privilege escalation via forged JWT role claim
+Mitigations:
+* Use RBAC middleware
+* JWT must include role and user ID, but authorization decisions must also verify database ownership
+* Do not trust role claim alone for tenant ownership
+* Validate:
+   * user is authenticated
+   * user has correct role
+   * user owns the resource or has admin rights
+* Protect admin routes separately
+* Use centralized authorization logic to avoid inconsistent checks
+RBAC Design:
+* CUSTOMER: browse products, place orders, view own order history
+* OWNER: manage own stores, products, variants, orders, webhook settings
+* ADMIN: manage platform users, stores, moderation, system monitoring
+________________
+
+
+3. Authentication and Authorization Architecture
+Authentication
+* JWT-based authentication
+* Passwords hashed with bcrypt before storage
+* Login returns signed JWT
+* All protected routes require bearer token
+* Token contains:
+   * sub or user_id
+   * role
+   * iat
+   * exp
+Authorization
+Authorization is enforced in middleware and service layer:
+1. Validate JWT
+2. Extract user ID and role
+3. Validate resource ownership
+4. Apply role-based permission checks
+This avoids insecure direct object reference (IDOR) issues.
+________________
+
+
+4. Secret Management
+Sensitive secrets include:
+* DATABASE_URL
+* JWT_SECRET
+* REDIS_URL
+* payment provider API keys
+* webhook signing secrets
+Rules:
+* Never hardcode secrets in source code
+* Store secrets only in environment variables
+* Validate required environment variables at startup
+* Application must fail fast if required secrets are missing
+* Use different secrets for development, staging, and production
+* Never commit .env files to version control
+* Provide .env.example without real credentials
+________________
+
+
+5. SQL Injection Prevention
+The project uses Prisma ORM, which protects against SQL injection by using parameterized queries.
+To preserve this protection:
+* Avoid string concatenation in database queries
+* Avoid unsafe raw SQL unless absolutely necessary
+* Validate and sanitize filters and sorting fields
+* Whitelist allowed sort columns and directions
+This ensures that attackers cannot inject malicious SQL through product search, order filtering, or store lookup endpoints.
+________________
+
+
+6. Multi-Tenant Security
+ShopBuilder is multi-tenant, so tenant isolation is mandatory.
+Strategy:
+* Each store-scoped table includes store ownership linkage
+* Queries validate that the authenticated owner controls the target store
+* Admin access is separated from tenant access
+* Application logic never trusts only client-supplied storeId
+Example Rule:
+ A request to /stores/{storeId}/products must verify:
+* the JWT is valid
+* the user role is OWNER or ADMIN
+* if OWNER, the store belongs to that user
+This prevents cross-tenant data access.
+________________
+
+
+7. Webhook Security
+Webhooks create an outbound trust boundary.
+Threats:
+* Replay attacks
+* Destination abuse
+* Modified payloads
+* Retry storms
+Mitigations:
+* Sign webhook payloads using HMAC secret
+* Include timestamp header
+* Optionally include idempotency/event ID
+* Retry with exponential backoff
+* Stop after maximum retry count
+* Move permanently failing events to dead-letter queue
+* Restrict webhook destination validation where needed
+Exponential Backoff:
+ delay = 2^n + jitter
+This reduces retry spikes and protects the queue.
+________________
+
+
+8. Theme Sandbox Security
+Because ShopBuilder allows theme customization, user-uploaded templates must not execute arbitrary server-side code.
+Threats:
+* Server-side template injection (SSTI)
+* Access to file system
+* Access to environment variables
+* Cross-tenant data rendering
+Mitigations:
+* Use sandboxed rendering only
+* Do not execute user templates as server code
+* Provide a limited safe template context
+* Escape unsafe HTML where required
+* Validate uploaded theme assets
+* Restrict file types and file sizes
+* Scan uploads for unsafe content
+This is critical because theme systems are a common attack surface in store builders.
+________________
+
+
+9. Payment and Order Integrity
+E-commerce systems must preserve consistency between order, payment, and inventory.
+Controls:
+* Use database transactions for checkout flow
+* Recalculate totals on the server
+* Lock or safely validate stock before finalizing order
+* Prevent duplicate payment processing
+* Prevent shipping unpaid orders
+* Record immutable payment events
+Critical Rule:
+ Order creation, stock deduction, and payment state update must be handled atomically where required to avoid inconsistent inventory and double charging.
+________________
+
+
+10. Logging and Monitoring
+The platform must log and monitor:
+* authentication attempts
+* failed authorization checks
+* store ownership violations
+* webhook failures
+* background worker retries
+* unusual rate-limit spikes
+* admin actions
+Best Practices:
+* Use structured logs
+* Include request IDs
+* Avoid logging raw secrets
+* Send alerts on repeated failures or suspicious activity
+________________
+
+
+11. Conclusion
+ShopBuilder requires a security architecture that protects authentication, tenant isolation, payments, product integrity, and store customization features. The system uses layered defenses: JWT authentication, RBAC authorization, Prisma-based injection prevention, Redis rate limiting, append-only audit logs, secure secret handling, and sandboxed theme rendering. These controls reduce the risk of spoofing, tampering, repudiation, information disclosure, denial of service, and privilege escalation.

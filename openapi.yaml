@@ -1,0 +1,1608 @@
+﻿openapi: 3.0.3
+info:
+  title: ShopBuilder API
+  version: 1.0.0
+  description: >
+    Multi-tenant e-commerce backend for ShopBuilder (Shopify Clone).
+    This API supports authentication, store management, products, variants,
+    carts, orders, and webhook event delivery.
+
+
+servers:
+  - url: http://localhost:3000/api
+    description: Local development server
+
+
+tags:
+  - name: Auth
+  - name: Stores
+  - name: Products
+  - name: Orders
+  - name: Webhooks
+
+
+security:
+  - bearerAuth: []
+
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              email: owner@shopbuilder.com
+              password: StrongPass123!
+              role: OWNER
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              example:
+                access_token: jwt-token-example
+                user:
+                  id: 1
+                  email: owner@shopbuilder.com
+                  role: OWNER
+                  created_at: "2026-04-13T10:00:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Email already exists
+                code: EMAIL_ALREADY_EXISTS
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login and receive JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: owner@shopbuilder.com
+              password: StrongPass123!
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              example:
+                access_token: jwt-token-example
+                user:
+                  id: 1
+                  email: owner@shopbuilder.com
+                  role: OWNER
+                  created_at: "2026-04-13T10:00:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid email or password
+                code: INVALID_CREDENTIALS
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+  /stores:
+    post:
+      tags: [Stores]
+      summary: Create a new store
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStoreRequest'
+            example:
+              name: Narxoz Fashion
+              slug: narxoz-fashion
+              currency: KZT
+      responses:
+        '201':
+          description: Store created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+              example:
+                id: 10
+                owner_id: 1
+                name: Narxoz Fashion
+                slug: narxoz-fashion
+                currency: KZT
+                created_at: "2026-04-13T10:10:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Store slug already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Store slug already exists
+                code: STORE_SLUG_EXISTS
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+    get:
+      tags: [Stores]
+      summary: List stores owned by current user
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated store list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoreListResponse'
+              example:
+                data:
+                  - id: 10
+                    owner_id: 1
+                    name: Narxoz Fashion
+                    slug: narxoz-fashion
+                    currency: KZT
+                    created_at: "2026-04-13T10:10:00Z"
+                next_cursor: "store_10"
+                has_more: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+  /stores/{storeId}:
+    get:
+      tags: [Stores]
+      summary: Get store by ID
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+      responses:
+        '200':
+          description: Store details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+              example:
+                id: 10
+                owner_id: 1
+                name: Narxoz Fashion
+                slug: narxoz-fashion
+                currency: KZT
+                created_at: "2026-04-13T10:10:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Store not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Store not found
+                code: STORE_NOT_FOUND
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+    patch:
+      tags: [Stores]
+      summary: Update store
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStoreRequest'
+            example:
+              name: Narxoz Fashion Official
+              currency: USD
+      responses:
+        '200':
+          description: Store updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Store slug conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Store slug already exists
+                code: STORE_SLUG_EXISTS
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+    delete:
+      tags: [Stores]
+      summary: Soft delete store
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+      responses:
+        '204':
+          description: Store deleted successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Store cannot be deleted because it has active orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Store has active orders
+                code: STORE_HAS_ACTIVE_ORDERS
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+  /stores/{storeId}/products:
+    post:
+      tags: [Products]
+      summary: Create a product with variants
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+            example:
+              name: Premium Hoodie
+              description: Heavy cotton hoodie for winter season
+              status: ACTIVE
+              variants:
+                - sku: HOODIE-BLK-M
+                  title: Black / M
+                  price: 18990
+                  stock: 12
+                  attributes:
+                    size: M
+                    color: Black
+                - sku: HOODIE-BLK-L
+                  title: Black / L
+                  price: 18990
+                  stock: 8
+                  attributes:
+                    size: L
+                    color: Black
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Store not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Store not found
+                code: STORE_NOT_FOUND
+        '409':
+          description: SKU already exists in this store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: SKU already exists
+                code: DUPLICATE_SKU
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+    get:
+      tags: [Products]
+      summary: List products in a store
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ProductStatus'
+          example: ACTIVE
+        - name: search
+          in: query
+          schema:
+            type: string
+          example: hoodie
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [created_at, -created_at, name, -name, price, -price]
+          example: -created_at
+      responses:
+        '200':
+          description: Paginated product list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductListResponse'
+              example:
+                data:
+                  - id: 101
+                    store_id: 10
+                    name: Premium Hoodie
+                    description: Heavy cotton hoodie for winter season
+                    status: ACTIVE
+                    created_at: "2026-04-13T10:20:00Z"
+                    variants:
+                      - id: 1001
+                        sku: HOODIE-BLK-M
+                        title: Black / M
+                        price: 18990
+                        stock: 12
+                        attributes:
+                          size: M
+                          color: Black
+                next_cursor: "prod_101"
+                has_more: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+  /stores/{storeId}/products/{productId}:
+    get:
+      tags: [Products]
+      summary: Get product by ID
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/ProductIdParam'
+      responses:
+        '200':
+          description: Product details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Product not found
+                code: PRODUCT_NOT_FOUND
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+    patch:
+      tags: [Products]
+      summary: Update product
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/ProductIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductRequest'
+            example:
+              name: Premium Hoodie 2.0
+              description: Updated seasonal hoodie
+              status: ACTIVE
+      responses:
+        '200':
+          description: Product updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Product cannot be archived while active unpaid orders exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Product is referenced by active orders
+                code: PRODUCT_IN_ACTIVE_ORDER
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+    delete:
+      tags: [Products]
+      summary: Soft delete product
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/ProductIdParam'
+      responses:
+        '204':
+          description: Product deleted successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Product cannot be deleted because it is referenced by orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Product has order history
+                code: PRODUCT_HAS_ORDER_HISTORY
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+  /stores/{storeId}/products/{productId}/variants:
+    post:
+      tags: [Products]
+      summary: Add product variant
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/ProductIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVariantRequest'
+            example:
+              sku: HOODIE-GRY-M
+              title: Gray / M
+              price: 19990
+              stock: 15
+              attributes:
+                size: M
+                color: Gray
+      responses:
+        '201':
+          description: Variant created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductVariant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Variant SKU conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: SKU already exists
+                code: DUPLICATE_SKU
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+  /stores/{storeId}/products/{productId}/variants/{variantId}:
+    patch:
+      tags: [Products]
+      summary: Update product variant
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/ProductIdParam'
+        - $ref: '#/components/parameters/VariantIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVariantRequest'
+            example:
+              price: 17990
+              stock: 20
+      responses:
+        '200':
+          description: Variant updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductVariant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Variant SKU conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: SKU already exists
+                code: DUPLICATE_SKU
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+    delete:
+      tags: [Products]
+      summary: Delete product variant
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/ProductIdParam'
+        - $ref: '#/components/parameters/VariantIdParam'
+      responses:
+        '204':
+          description: Variant deleted successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Variant cannot be deleted because it is used in orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Variant has order history
+                code: VARIANT_HAS_ORDER_HISTORY
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+  /stores/{storeId}/orders:
+    post:
+      tags: [Orders]
+      summary: Create order
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+            example:
+              customer_email: buyer@example.com
+              shipping_address:
+                full_name: Ayan K.
+                phone: "+77011234567"
+                country: Kazakhstan
+                city: Almaty
+                address_line_1: Abay Ave 150
+                postal_code: "050000"
+              items:
+                - variant_id: 1001
+                  quantity: 2
+                - variant_id: 1002
+                  quantity: 1
+      responses:
+        '201':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: Invalid order payload or insufficient stock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Insufficient stock for variant 1001
+                code: INSUFFICIENT_STOCK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Variant or store not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Variant not found
+                code: VARIANT_NOT_FOUND
+        '409':
+          description: Order conflict due to concurrent stock update
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Stock changed during checkout
+                code: STOCK_CONFLICT
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+    get:
+      tags: [Orders]
+      summary: List orders in a store
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+          example: PAID
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [created_at, -created_at, total, -total]
+          example: -created_at
+      responses:
+        '200':
+          description: Paginated order list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+              example:
+                data:
+                  - id: 5001
+                    store_id: 10
+                    customer_email: buyer@example.com
+                    status: PAID
+                    currency: KZT
+                    total_amount: 56970
+                    created_at: "2026-04-13T11:00:00Z"
+                    items:
+                      - id: 1
+                        variant_id: 1001
+                        sku: HOODIE-BLK-M
+                        quantity: 2
+                        unit_price: 18990
+                        line_total: 37980
+                next_cursor: "ord_5001"
+                has_more: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+  /stores/{storeId}/orders/{orderId}:
+    get:
+      tags: [Orders]
+      summary: Get order by ID
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/OrderIdParam'
+      responses:
+        '200':
+          description: Order details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Order not found
+                code: ORDER_NOT_FOUND
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+    patch:
+      tags: [Orders]
+      summary: Update order status
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/OrderIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrderStatusRequest'
+            example:
+              status: SHIPPED
+      responses:
+        '200':
+          description: Order updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: Invalid status transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid order status transition
+                code: INVALID_ORDER_TRANSITION
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Payment required before shipping
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Cannot ship unpaid order
+                code: PAYMENT_REQUIRED
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+  /stores/{storeId}/webhooks/events:
+    get:
+      tags: [Webhooks]
+      summary: List webhook events
+      parameters:
+        - $ref: '#/components/parameters/StoreIdParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/WebhookStatus'
+          example: FAILED
+      responses:
+        '200':
+          description: Paginated webhook event list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEventListResponse'
+              example:
+                data:
+                  - id: 9001
+                    store_id: 10
+                    event_type: order.created
+                    destination_url: https://example.com/webhooks/orders
+                    status: FAILED
+                    retry_count: 5
+                    next_retry_at: null
+                    created_at: "2026-04-13T12:00:00Z"
+                next_cursor: null
+                has_more: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+
+  parameters:
+    StoreIdParam:
+      name: storeId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      example: 10
+
+
+    ProductIdParam:
+      name: productId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      example: 101
+
+
+    VariantIdParam:
+      name: variantId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      example: 1001
+
+
+    OrderIdParam:
+      name: orderId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      example: 5001
+
+
+    CursorParam:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor for keyset pagination
+      schema:
+        type: string
+      example: "prod_101"
+
+
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      example: 20
+
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: Bad request
+            code: BAD_REQUEST
+
+
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: Unauthorized
+            code: UNAUTHORIZED
+
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: Resource not found
+            code: NOT_FOUND
+
+
+    Conflict:
+      description: Conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: Conflict
+            code: CONFLICT
+
+
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorResponse'
+          example:
+            error: Validation failed
+            code: VALIDATION_ERROR
+            details:
+              - field: email
+                message: Invalid email format
+
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: Internal server error
+            code: INTERNAL_SERVER_ERROR
+
+
+  schemas:
+    Role:
+      type: string
+      enum: [OWNER, CUSTOMER, ADMIN]
+
+
+    Currency:
+      type: string
+      enum: [KZT, USD, EUR]
+
+
+    ProductStatus:
+      type: string
+      enum: [DRAFT, ACTIVE, ARCHIVED]
+
+
+    OrderStatus:
+      type: string
+      enum: [PENDING, PAID, SHIPPED, DELIVERED, CANCELED]
+
+
+    WebhookStatus:
+      type: string
+      enum: [PENDING, PROCESSING, DELIVERED, FAILED, DEAD_LETTER]
+
+
+    ErrorResponse:
+      type: object
+      required: [error, code]
+      properties:
+        error:
+          type: string
+          example: Resource not found
+        code:
+          type: string
+          example: NOT_FOUND
+
+
+    ValidationErrorItem:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          example: password
+        message:
+          type: string
+          example: Password must be at least 8 characters
+
+
+    ValidationErrorResponse:
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          properties:
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ValidationErrorItem'
+
+
+    RegisterRequest:
+      type: object
+      required: [email, password, role]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        role:
+          $ref: '#/components/schemas/Role'
+
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+
+
+    User:
+      type: object
+      required: [id, email, role, created_at]
+      properties:
+        id:
+          type: integer
+          example: 1
+        email:
+          type: string
+          format: email
+          example: owner@shopbuilder.com
+        role:
+          $ref: '#/components/schemas/Role'
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-04-13T10:00:00Z"
+
+
+    AuthResponse:
+      type: object
+      required: [access_token, user]
+      properties:
+        access_token:
+          type: string
+          example: jwt-token-example
+        user:
+          $ref: '#/components/schemas/User'
+
+
+    CreateStoreRequest:
+      type: object
+      required: [name, slug, currency]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        slug:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+          example: narxoz-fashion
+        currency:
+          $ref: '#/components/schemas/Currency'
+
+
+    UpdateStoreRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        slug:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+        currency:
+          $ref: '#/components/schemas/Currency'
+
+
+    Store:
+      type: object
+      required: [id, owner_id, name, slug, currency, created_at]
+      properties:
+        id:
+          type: integer
+          example: 10
+        owner_id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Narxoz Fashion
+        slug:
+          type: string
+          example: narxoz-fashion
+        currency:
+          $ref: '#/components/schemas/Currency'
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-04-13T10:10:00Z"
+
+
+    StoreListResponse:
+      type: object
+      required: [data, next_cursor, has_more]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Store'
+        next_cursor:
+          type: string
+          nullable: true
+          example: store_10
+        has_more:
+          type: boolean
+          example: false
+
+
+    ProductVariant:
+      type: object
+      required: [id, sku, title, price, stock, attributes]
+      properties:
+        id:
+          type: integer
+          example: 1001
+        sku:
+          type: string
+          example: HOODIE-BLK-M
+        title:
+          type: string
+          example: Black / M
+        price:
+          type: number
+          format: double
+          example: 18990
+        stock:
+          type: integer
+          minimum: 0
+          example: 12
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+          example:
+            size: M
+            color: Black
+
+
+    CreateVariantRequest:
+      type: object
+      required: [sku, title, price, stock, attributes]
+      properties:
+        sku:
+          type: string
+        title:
+          type: string
+        price:
+          type: number
+          format: double
+          minimum: 0
+        stock:
+          type: integer
+          minimum: 0
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+
+
+    UpdateVariantRequest:
+      type: object
+      properties:
+        sku:
+          type: string
+        title:
+          type: string
+        price:
+          type: number
+          format: double
+          minimum: 0
+        stock:
+          type: integer
+          minimum: 0
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+
+
+    Product:
+      type: object
+      required: [id, store_id, name, description, status, created_at, variants]
+      properties:
+        id:
+          type: integer
+          example: 101
+        store_id:
+          type: integer
+          example: 10
+        name:
+          type: string
+          example: Premium Hoodie
+        description:
+          type: string
+          example: Heavy cotton hoodie for winter season
+        status:
+          $ref: '#/components/schemas/ProductStatus'
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-04-13T10:20:00Z"
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVariant'
+
+
+    CreateProductRequest:
+      type: object
+      required: [name, description, status, variants]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 180
+        description:
+          type: string
+          minLength: 5
+        status:
+          $ref: '#/components/schemas/ProductStatus'
+        variants:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CreateVariantRequest'
+
+
+    UpdateProductRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 180
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/ProductStatus'
+
+
+    ProductListResponse:
+      type: object
+      required: [data, next_cursor, has_more]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        next_cursor:
+          type: string
+          nullable: true
+          example: prod_101
+        has_more:
+          type: boolean
+          example: true
+
+
+    ShippingAddress:
+      type: object
+      required: [full_name, phone, country, city, address_line_1, postal_code]
+      properties:
+        full_name:
+          type: string
+          example: Ayan K.
+        phone:
+          type: string
+          example: "+77011234567"
+        country:
+          type: string
+          example: Kazakhstan
+        city:
+          type: string
+          example: Almaty
+        address_line_1:
+          type: string
+          example: Abay Ave 150
+        postal_code:
+          type: string
+          example: "050000"
+
+
+    CreateOrderItemRequest:
+      type: object
+      required: [variant_id, quantity]
+      properties:
+        variant_id:
+          type: integer
+          minimum: 1
+          example: 1001
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+
+
+    CreateOrderRequest:
+      type: object
+      required: [customer_email, shipping_address, items]
+      properties:
+        customer_email:
+          type: string
+          format: email
+          example: buyer@example.com
+        shipping_address:
+          $ref: '#/components/schemas/ShippingAddress'
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CreateOrderItemRequest'
+
+
+    OrderItem:
+      type: object
+      required: [id, variant_id, sku, quantity, unit_price, line_total]
+      properties:
+        id:
+          type: integer
+          example: 1
+        variant_id:
+          type: integer
+          example: 1001
+        sku:
+          type: string
+          example: HOODIE-BLK-M
+        quantity:
+          type: integer
+          example: 2
+        unit_price:
+          type: number
+          format: double
+          example: 18990
+        line_total:
+          type: number
+          format: double
+          example: 37980
+
+
+    Order:
+      type: object
+      required: [id, store_id, customer_email, status, currency, total_amount, created_at, items]
+      properties:
+        id:
+          type: integer
+          example: 5001
+        store_id:
+          type: integer
+          example: 10
+        customer_email:
+          type: string
+          format: email
+          example: buyer@example.com
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        total_amount:
+          type: number
+          format: double
+          example: 56970
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-04-13T11:00:00Z"
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+
+
+    UpdateOrderStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+
+
+    OrderListResponse:
+      type: object
+      required: [data, next_cursor, has_more]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+        next_cursor:
+          type: string
+          nullable: true
+          example: ord_5001
+        has_more:
+          type: boolean
+          example: true
+
+
+    WebhookEvent:
+      type: object
+      required:
+        [id, store_id, event_type, destination_url, status, retry_count, next_retry_at, created_at]
+      properties:
+        id:
+          type: integer
+          example: 9001
+        store_id:
+          type: integer
+          example: 10
+        event_type:
+          type: string
+          example: order.created
+        destination_url:
+          type: string
+          format: uri
+          example: https://example.com/webhooks/orders
+        status:
+          $ref: '#/components/schemas/WebhookStatus'
+        retry_count:
+          type: integer
+          example: 5
+        next_retry_at:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-04-13T12:00:00Z"
+
+
+    WebhookEventListResponse:
+      type: object
+      required: [data, next_cursor, has_more]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookEvent'
+        next_cursor:
+          type: string
+          nullable: true
+          example: null
+        has_more:
+          type: boolean
+          example: false

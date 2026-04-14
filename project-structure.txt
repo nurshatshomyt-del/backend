@@ -1,0 +1,43 @@
+shopbuilder/
+├── src/
+│   ├── config/
+│   │   └── database.js
+│
+│   ├── controllers/
+│   │   ├── authController.js
+│   │   ├── productController.js
+│   │   ├── orderController.js
+│   │   └── categoryController.js
+│
+│   ├── routes/
+│   │   ├── auth.routes.js
+│   │   ├── product.routes.js
+│   │   ├── order.routes.js
+│   │   └── category.routes.js
+│
+│   ├── middleware/
+│   │   ├── auth.js
+│   │   └── errorHandler.js
+│
+│   ├── services/
+│   │   ├── auth.service.js
+│   │   ├── product.service.js
+│   │   └── order.service.js
+│
+│   ├── utils/
+│   │   ├── jwt.js
+│   │   ├── hash.js
+│   │   └── asyncHandler.js
+│
+│   └── app.js
+│
+├── prisma/
+│   ├── schema.prisma
+│   └── migrations/
+│
+├── tests/
+│   └── app.test.js
+│
+├── .env
+├── package.json
+└── README.md

@@ -1,0 +1,231 @@
+﻿Database Schema – ShopBuilder (Shopify Clone)
+1. Overview
+The database is designed using PostgreSQL 15+ with Prisma ORM.
+The schema follows a multi-tenant architecture using tenant_id for data isolation.
+All financial and order-related operations follow ACID principles using transactions.
+________________
+
+
+2. ERD (Entity Relationship Overview)
+User (1) ─── (N) Store
+Store (1) ─── (N) Product
+Product (1) ─── (N) ProductVariant
+Store (1) ─── (N) Order
+Order (1) ─── (N) OrderItem
+ProductVariant (1) ─── (N) OrderItem
+Store (1) ─── (N) WebhookEvent
+________________
+
+
+3. Prisma Schema (schema.prisma)
+generator client {
+ provider = "prisma-client-js"
+}
+
+
+datasource db {
+ provider = "postgresql"
+ url      = env("DATABASE_URL")
+}
+
+
+enum Role {
+ OWNER
+ CUSTOMER
+ ADMIN
+}
+
+
+enum OrderStatus {
+ PENDING
+ PAID
+ SHIPPED
+ DELIVERED
+}
+
+
+model User {
+ id        Int      @id @default(autoincrement())
+ email     String   @unique
+ password  String
+ role      Role
+ createdAt DateTime @default(now())
+
+
+ stores    Store[]
+ orders    Order[]
+}
+
+
+model Store {
+ id        Int      @id @default(autoincrement())
+ name      String
+ ownerId   Int
+ createdAt DateTime @default(now())
+
+
+ owner     User     @relation(fields: [ownerId], references: [id])
+ products  Product[]
+ orders    Order[]
+}
+
+
+model Product {
+ id        Int      @id @default(autoincrement())
+ name      String
+ price     Float
+ storeId   Int
+ createdAt DateTime @default(now())
+
+
+ store     Store    @relation(fields: [storeId], references: [id])
+ variants  ProductVariant[]
+}
+
+
+model ProductVariant {
+ id        Int    @id @default(autoincrement())
+ sku       String
+ stock     Int
+ productId Int
+
+
+ product   Product @relation(fields: [productId], references: [id])
+
+
+ @@unique([sku])
+}
+
+
+model Order {
+ id        Int         @id @default(autoincrement())
+ userId    Int
+ storeId   Int
+ status    OrderStatus @default(PENDING)
+ total     Float
+ createdAt DateTime    @default(now())
+
+
+ user      User        @relation(fields: [userId], references: [id])
+ store     Store       @relation(fields: [storeId], references: [id])
+ items     OrderItem[]
+}
+
+
+model OrderItem {
+ id         Int    @id @default(autoincrement())
+ orderId    Int
+ variantId  Int
+ quantity   Int
+ price      Float
+
+
+ order      Order           @relation(fields: [orderId], references: [id])
+ variant    ProductVariant  @relation(fields: [variantId], references: [id])
+}
+
+
+model WebhookEvent {
+ id         Int      @id @default(autoincrement())
+ storeId    Int
+ type       String
+ payload    Json
+ status     String
+ retries    Int      @default(0)
+ createdAt  DateTime @default(now())
+
+
+ store      Store    @relation(fields: [storeId], references: [id])
+}
+________________
+
+
+4. Indexing Strategy
+* User.email → unique index
+* ProductVariant.sku → unique index
+* Order.storeId → index for fast queries
+* Product.storeId → index for tenant filtering
+Example:
+@@index([storeId])
+________________
+
+
+5. Multi-Tenancy Strategy
+All queries must include tenant isolation:
+WHERE storeId = current_store_id
+This ensures:
+* Data isolation
+* Security
+* Scalability
+________________
+
+
+6. Migration Strategy
+Using Prisma Migrate:
+Steps:
+1. Update schema.prisma
+2. Run:
+npx prisma migrate dev --name init
+3. Apply migrations safely without data loss
+Benefits:
+* Version-controlled schema
+* Safe schema evolution
+* Rollback support
+________________
+
+
+7. Transactions (ACID)
+Critical operations use transactions:
+Example:
+* Create order
+* Deduct stock
+* Save order items
+All inside transaction:
+prisma.$transaction([
+ createOrder,
+ updateStock,
+ createItems
+])
+________________
+
+
+8. The “Nasty Query” (Performance Critical Query)
+Problem:
+Retrieve products with variants and stock quickly per store
+SQL:
+SELECT p.id, p.name, v.sku, v.stock
+FROM Product p
+JOIN ProductVariant v ON p.id = v.productId
+WHERE p.storeId = $1
+ORDER BY p.createdAt DESC;
+________________
+
+
+Optimization:
+* Index on storeId
+* Index on productId
+Expected:
+* Index scan instead of full table scan
+* Reduced query time significantly
+________________
+
+
+9. Variant Matrix Logic (IMPORTANT)
+Variants are generated from attributes:
+Example:
+* Size: S, M
+* Color: Red, Blue
+Generated SKUs:
+* S-Red
+* S-Blue
+* M-Red
+* M-Blue
+Stored in ProductVariant table.
+________________
+
+
+10. Data Integrity Rules
+* SKU must be unique
+* Stock cannot be negative
+* Order must have at least one item
+* Order total must match sum of items

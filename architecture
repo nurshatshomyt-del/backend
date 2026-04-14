@@ -1,0 +1,131 @@
+Architecture Document – ShopBuilder (Shopify Clone)
+1. System Overview
+ShopBuilder is a multi-tenant SaaS platform designed to allow users to create and manage online stores. The system follows a layered architecture with clear separation of concerns: controllers, services, database layer, and middleware.
+The application is built with scalability, security, and maintainability in mind.
+
+2. Tech Stack
+
+         Component              Technology              Justification
+
+         Framework           Express.js (Node.js)         Non-blocking I/O, ideal for high-concurrency systems like e-commerce
+
+         Database            PostgreSQL 15+               ACID compliance for financial operations (orders, payments)
+
+         ORM                 Prisma ORM                   Type-safe queries, prevents SQL injection
+
+         Authentication      JWT                          Stateless authentication, scalable
+
+         Cache               Redis                        Used for rate limiting, session caching, webhook retries
+
+         Queue               Redis / BullMQ               For background jobs (webhooks, retries)
+
+3. Architecture Pattern
+
+The system follows a layered architecture:
+   Controller Layer → Handles HTTP requests
+  Service Layer → Business logic
+  Repository Layer (Prisma) → Database interaction
+  Middleware Layer → Authentication, validation, error handling
+
+This separation ensures:
+   Maintainability
+   Testability
+   Clear responsibility boundaries
+
+4. Folder Structure
+express-project/
+├── src/
+│   ├── config/
+│   │   └── database.js      # PrismaClient singleton
+│   ├── controllers/         # Handle HTTP requests
+│   │   ├── authController.js
+│   │   ├── productController.js
+│   │   └── orderController.js
+│   ├── middleware/          # Middleware layer
+│   │   ├── auth.js          # JWT validation
+│   │   ├── rbac.js          # Role-based access control
+│   │   └── errorHandler.js
+│   ├── routes/              # Route definitions
+│   │   ├── auth.routes.js
+│   │   ├── product.routes.js
+│   │   └── order.routes.js
+│   ├── services/            # Business logic
+│   │   ├── product.service.js
+│   │   ├── order.service.js
+│   │   └── webhook.service.js
+│   ├── utils/               # Helpers
+│   │   └── asyncHandler.js
+│   └── app.js               # App entry point
+├── prisma/
+│   ├── schema.prisma        # Database schema
+│   └── migrations/          # Migration history
+├── tests/                   # Unit and integration tests
+├── .env.example             # Environment template
+├── package.json
+└── README.md
+
+5. Why This Structure
+Separation of concerns: Each layer has a clear responsibility
+Scalability: Easy to add new features without breaking existing ones
+Testability: Services can be tested independently
+Maintainability: Organized codebase for team development
+
+6. Environment Strategy
+The system uses .env files with validation at startup.
+Example .env
+   DATABASE_URL=postgresql://user:password@localhost:5432/shopbuilder
+   JWT_SECRET=supersecretkey
+   REDIS_URL=redis://localhost:6379
+   PORT=3000
+Validation Strategy
+Use dotenv to load environment variables
+Validate required variables on app startup
+Application will fail if critical variables are missing
+
+7. Multi-Tenancy Strategy
+ShopBuilder uses row-level isolation:
+   Every table includes tenant_id
+All queries are filtered by tenant:
+   WHERE tenant_id = current_user.tenant_id
+Why not schema-per-tenant?
+   Easier scaling
+   Less database overhead
+   Simpler connection management
+
+8. Concurrency & Performance
+Connection Handling
+   Use connection pooling (Prisma + PostgreSQL)
+Caching
+  Redis used for:
+    Rate limiting
+    Frequently accessed data
+    Session caching
+  Background Jobs
+    Webhooks processed asynchronously
+    Retry mechanism using exponential backoff
+
+9. Webhook Reliability
+  Events stored in queue
+  Retry strategy: 2^n seconds
+  Maximum retries: 5
+  Failed events stored in dead-letter queue
+
+10. Security Architecture
+  JWT authentication
+  RBAC authorization
+  Input validation (via middleware)
+  ORM prevents SQL injection
+  Sensitive data stored in environment variables
+
+11. ACID & Transactions
+Critical operations (orders, payments) use database transactions:
+  Ensure atomicity (no partial updates)
+  Prevent inconsistent state
+  Example:
+    Create order
+    Process payment
+Update inventory
+All executed inside a transaction
+
+
+
